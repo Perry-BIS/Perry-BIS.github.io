@@ -2,7 +2,7 @@
 
 Your site now includes a visitor analytics section with:
 
-- Total page views (via CounterAPI, works immediately)
+- Total page views (via Abacus, works immediately)
 - World map with visitor locations
 - Recent visitor list with city and country
 
@@ -33,6 +33,9 @@ on public.visits (country);
 
 alter table public.visits enable row level security;
 
+grant select, insert on public.visits to anon;
+revoke update, delete, truncate on public.visits from anon, authenticated;
+
 create policy "Allow anonymous read"
 on public.visits
 for select
@@ -57,21 +60,22 @@ as $$
   where country is not null and btrim(country) <> '';
 $$;
 
+revoke all on function public.visitor_country_count() from public;
 grant execute on function public.visitor_country_count() to anon;
 ```
 
 ## 2. Add credentials to the site
 
-1. In Supabase, open **Project Settings -> API**.
+1. In Supabase, open **Project Settings -> API Keys**.
 2. Copy:
    - Project URL
-   - `anon` public key
+   - Publishable key (`sb_publishable_...`). The legacy `anon` key also works.
 3. Paste them into `js/supabase-config.js`:
 
 ```js
 window.VISITOR_CONFIG = {
   supabaseUrl: "https://YOUR_PROJECT.supabase.co",
-  supabaseAnonKey: "YOUR_ANON_KEY",
+  supabaseAnonKey: "YOUR_PUBLISHABLE_OR_ANON_KEY",
 };
 ```
 
@@ -88,13 +92,13 @@ Commit and push to GitHub. GitHub Pages will update automatically.
 
 ## Troubleshooting
 
-- If page views show `Offline`, CounterAPI may be temporarily unreachable. The rest of the site will keep working.
+- If page views show `Offline`, the public counter API may be temporarily unreachable. The rest of the site will keep working.
 - If the map loads but no pin appears, the IP lookup may not have returned a usable latitude/longitude.
 - If Supabase is configured but no historical visitors appear, confirm the SQL policies were created and that `js/supabase-config.js` uses the Project URL and `anon` public key.
 - If GitHub Pages does not update right away, wait a minute and refresh with a hard reload.
 
 ## Notes
 
-- Location is estimated from IP address via [ipapi.co](https://ipapi.co).
+- Location is estimated from IP address via public geolocation APIs such as ipwho.is, with fallbacks if one provider is unavailable.
 - Each browser logs one location visit per session to avoid duplicate map/list entries.
 - Page views increment on each page load.
